@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Cat Care & Health Tracker 🐾 สมุดบันทึกน้องแมว</title>
+  <title>Cat Care & Health Tracker สมุดบันทึกน้องแมว</title>
 
   <!-- Favicon: ไอคอนแมวส้มบนแท็บเบราว์เซอร์ -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23F97316'/%3E%3Ctext x='50' y='72' font-size='64' text-anchor='middle'%3E%F0%9F%90%B1%3C/text%3E%3C/svg%3E">
 
   <!-- Open Graph Meta Tags: รูปปกและข้อความสำหรับแชร์ลิงก์ -->
-  <meta property="og:title" content="Cat Care & Health Tracker - สมุดบันทึกสุขภาพน้องแมว">
+  <meta property="og:title" content="Cat Care & Health Tracker - สมุดบันทึกสุขภาพและดูแลน้องแมว">
   <meta property="og:description" content="สมุดบันทึกสุขภาพน้องแมวออนไลน์ บันทึกวัคซีน น้ำหนัก ค่าใช้จ่าย และไดอารี่น้องแมว ซิงก์ข้อมูลได้ทุกอุปกรณ์">
-  <meta property="og:image" content="https://meow-note-th.github.io/cat-care-tracker/cover.jpg"> <!-- ตรวจสอบว่าชื่อไฟล์รูปปกตรงกับที่อัปโหลด -->
+  <meta property="og:image" content="https://meow-note-th.github.io/cat-care-tracker/cover.jpg">
   <meta property="og:url" content="https://meow-note-th.github.io/cat-care-tracker/">
   <meta property="og:type" content="website">
   <meta property="og:image:width" content="1200">
@@ -97,7 +97,7 @@
       <div class="flex items-center gap-3">
         <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-white text-2xl shadow-md">🐱</div>
         <div>
-          <h1 class="text-lg sm:text-xl font-bold text-stone-800">Cat Care & Health Tracker 🐾 สมุดบันทึกน้องแมว</h1>
+          <h1 class="text-lg sm:text-xl font-bold text-stone-800">Cat Care & Health Tracker สมุดบันทึกน้องแมว</h1>
           <p class="text-xs text-stone-500">บัญชี: <span id="userEmailLabel" class="font-medium text-orange-600">-</span></p>
         </div>
       </div>
@@ -110,7 +110,7 @@
     </div>
 
     <div id="emptyCatState" class="hidden bg-white rounded-3xl p-10 text-center card-shadow border border-orange-100">
-      <div class="text-5xl mb-3">🐾</div>
+      <div class="text-5xl mb-3"></div>
       <h2 class="text-lg font-bold text-stone-800 mb-1">ยังไม่มีข้อมูลน้องแมว</h2>
       <p class="text-sm text-stone-500 mb-4">เริ่มต้นด้วยการเพิ่มโปรไฟล์น้องแมวตัวแรกของคุณเลย!</p>
       <button onclick="openModal('catModal')" class="bg-orange-500 hover:bg-orange-600 text-white px-6 py-2.5 rounded-xl text-sm font-medium">+ เพิ่มน้องแมวตัวแรก</button>
@@ -630,7 +630,7 @@
       const healths = db.Health.filter(function(h) { return String(h.catId) === String(currentCatId); });
       const weights = db.Weights.filter(function(w) { return String(w.catId) === String(currentCatId); }).sort(function(a, b) { return new Date(a.date) - new Date(b.date); });
       const expenses = db.Expenses.filter(function(e) { return String(e.catId) === String(currentCatId); });
-      const notes = db.Notes.filter(function(n) { return String(n.catId) === String(currentCatId); }).sort(function(a, b) { return new Date(a.date) - new Date(b.date); });
+      const notes = db.Notes.filter(function(n) { return String(n.catId) === String(currentCatId); }).sort(function(a, b) { return new Date(b.date) - new Date(a.date); });
 
       const latestW = weights.length ? weights[weights.length - 1] : null;
       const totalExp = expenses.reduce(function(sum, e) { return sum + Number(e.amount || 0); }, 0);
@@ -654,22 +654,41 @@
 
       const today = new Date();
       today.setHours(0, 0, 0, 0);
-      const upcoming = healths.filter(function(h) { return h.nextDate && new Date(h.nextDate) >= today; })
-        .sort(function(a, b) { return new Date(a.nextDate) - new Date(b.nextDate); });
+      const upcoming = healths
+        .filter(function(h) { return h.nextDate && !isNaN(new Date(h.nextDate)); })
+        .map(function(h) {
+          const target = new Date(h.nextDate);
+          target.setHours(0, 0, 0, 0);
+          const diffDays = Math.round((target - today) / (1000 * 60 * 60 * 24));
+          return { item: h, diffDays: diffDays, isOverdue: diffDays < 0 };
+        })
+        .filter(function(entry) { return entry.isOverdue || entry.diffDays <= 30; })
+        .sort(function(a, b) { return a.diffDays - b.diffDays; });
+
       document.getElementById('upcomingCount').textContent = upcoming.length + ' รายการ';
       document.getElementById('upcomingList').innerHTML = upcoming.length
-        ? upcoming.map(function(u) {
-            const diffDays = Math.ceil((new Date(u.nextDate) - today) / (1000 * 60 * 60 * 24));
-            return '<div class="border border-orange-100 rounded-xl p-3 flex justify-between items-center bg-orange-50/40">' +
+        ? upcoming.map(function(entry) {
+            const u = entry.item;
+            const diffDays = entry.diffDays;
+            const cardClass = entry.isOverdue
+              ? 'border-red-200 bg-red-50/70'
+              : 'border-orange-100 bg-orange-50/40';
+            const badgeClass = entry.isOverdue
+              ? 'bg-red-100 text-red-700'
+              : 'bg-emerald-100 text-emerald-700';
+            const badgeText = diffDays < 0
+              ? ('เลยกำหนด ' + Math.abs(diffDays) + ' วัน')
+              : (diffDays === 0 ? 'ครบกำหนดวันนี้' : ('อีก ' + diffDays + ' วัน'));
+            return '<div class="border ' + cardClass + ' rounded-xl p-3 flex justify-between items-center">' +
               '<div><div class="font-semibold text-stone-800">' + u.title + '</div><div class="text-xs text-stone-500">กำหนด: ' + fmtDate(u.nextDate) + '</div></div>' +
-              '<span class="bg-emerald-100 text-emerald-700 text-xs px-2.5 py-1 rounded-lg font-medium shrink-0">อีก ' + diffDays + ' วัน</span>' +
+              '<span class="' + badgeClass + ' text-xs px-2.5 py-1 rounded-lg font-medium shrink-0">' + badgeText + '</span>' +
             '</div>';
           }).join('')
         : '<div class="text-xs text-stone-400">ไม่มีรายการนัดหมายที่กำลังจะมาถึง</div>';
 
       document.getElementById('overviewHealthList').innerHTML = healths.slice(-3).reverse().map(function(h) {
         return '<div class="flex justify-between items-center border-b border-stone-100 pb-1.5">' +
-          '<div><div class="font-medium text-stone-800">' + h.title + '</div><div class-[11px] text-stone-400">' + fmtDate(h.date) + '</div></div>' +
+          '<div><div class="font-medium text-stone-800">' + h.title + '</div><div class="text-[11px] text-stone-400">' + fmtDate(h.date) + '</div></div>' +
           '<span class="text-[11px] bg-orange-100 text-orange-700 px-2 py-0.5 rounded-md shrink-0">' + h.type + '</span>' +
         '</div>';
       }).join('') || '<div class="text-stone-400">ยังไม่มีข้อมูลสุขภาพ</div>';
