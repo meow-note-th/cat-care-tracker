@@ -346,6 +346,43 @@
   </div>
 
   <script>
+    // ========================================================
+    // 1. วาง URL ของ Google Apps Script Web App (/exec) ตรงนี้
+    // ========================================================
+    const GAS_API_URL = 'วาง_URL_ที่ลงท้ายด้วย_exec_ของคุณที่นี่';
+
+    // ตัวเชื่อมต่ออัตโนมัติสำหรับ GitHub Pages -> Google Apps Script API
+    if (typeof google === 'undefined' || !google.script) {
+      window.google = {
+        script: {
+          run: (function() {
+            function createRunner(successFn, failureFn) {
+              return new Proxy({
+                withSuccessHandler: function(fn) { return createRunner(fn, failureFn); },
+                withFailureHandler: function(fn) { return createRunner(successFn, fn); }
+              }, {
+                get: function(target, prop) {
+                  if (prop in target) return target[prop];
+                  return function() {
+                    const args = Array.prototype.slice.call(arguments);
+                    fetch(GAS_API_URL, {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                      body: JSON.stringify({ action: String(prop), args: args })
+                    })
+                    .then(function(res) { return res.json(); })
+                    .then(function(data) { if (successFn) successFn(data); })
+                    .catch(function(err) { if (failureFn) failureFn(err); });
+                  };
+                }
+              });
+            }
+            return createRunner(null, null);
+          })()
+        }
+      };
+    }
+
     const SESSION_KEY = 'meowNoteEmailUser';
     let currentUser = null;
     let db = { Cats: [], Health: [], Weights: [], Expenses: [], Notes: [] };
