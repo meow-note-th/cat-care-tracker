@@ -3,9 +3,22 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Cat Care & Health Tracker - สมุดบันทึกสุขภาพและดูแลน้องแมว</title>
-  <meta name="description" content="สมุดบันทึกสุขภาพน้องแมวออนไลน์ ฟรี บันทึกวัคซีน ถ่ายพยาธิ น้ำหนัก ค่าใช้จ่าย และไดอารี่น้องแมว ซิงก์ข้อมูลได้ทั้งมือถือและคอมพิวเตอร์">
-  <meta name="keywords" content="สมุดบันทึกน้องแมว, บันทึกสุขภาพแมว, ตารางวัคซีนแมว, บันทึกน้ำหนักแมว, Cat Care & Health Tracker">
+  <title>Cat Care & Health Tracker 🐾 สมุดบันทึกน้องแมว</title>
+
+  <!-- Favicon: ไอคอนแมวส้มบนแท็บเบราว์เซอร์ -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23F97316'/%3E%3Ctext x='50' y='72' font-size='64' text-anchor='middle'%3E%F0%9F%90%B1%3C/text%3E%3C/svg%3E">
+
+  <!-- Open Graph Meta Tags: รูปปกและข้อความสำหรับแชร์ลิงก์ -->
+  <meta property="og:title" content="Cat Care & Health Tracker - สมุดบันทึกสุขภาพน้องแมว">
+  <meta property="og:description" content="สมุดบันทึกสุขภาพน้องแมวออนไลน์ บันทึกวัคซีน น้ำหนัก ค่าใช้จ่าย และไดอารี่น้องแมว ซิงก์ข้อมูลได้ทุกอุปกรณ์">
+  <meta property="og:image" content="https://meow-note-th.github.io/cat-care-tracker/cover.jpg"> <!-- ตรวจสอบว่าชื่อไฟล์รูปปกตรงกับที่อัปโหลด -->
+  <meta property="og:url" content="https://meow-note-th.github.io/cat-care-tracker/">
+  <meta property="og:type" content="website">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+
+  <meta name="description" content="สมุดบันทึกสุขภาพน้องแมวออนไลน์ ฟรี บันทึกวัคซีน ถ่ายพยาธิ น้ำหนัก ค่าใช้จ่าย และไดอารี่น้องแมว">
+  <meta name="keywords" content="สมุดบันทึกน้องแมว, บันทึกสุขภาพแมว, ตารางวัคซีนแมว, บันทึกน้ำหนักแมว">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -61,8 +74,11 @@
           <input required type="email" id="regEmail" placeholder="example@email.com" class="w-full border border-orange-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-orange-400">
         </div>
         <div>
-          <label class="text-xs text-stone-600 block mb-1">ตั้งรหัสผ่าน (อย่างน้อย 4 ตัวอักษร)</label>
-          <input required type="password" id="regPass" placeholder="ตั้งรหัสผ่าน" class="w-full border border-orange-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-orange-400">
+          <label class="text-xs text-stone-600 block mb-1">ตั้งรหัสผ่านเฉพาะสำหรับเว็บนี้ (อย่างน้อย 4 ตัวอักษร)</label>
+          <input required type="password" id="regPass" placeholder="ตั้งรหัสผ่านใหม่ (ไม่ซ้ำกับรหัสอีเมล)" class="w-full border border-orange-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-orange-400">
+          <div class="mt-2 bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-[11px] text-amber-800 leading-relaxed">
+            <strong>คำแนะนำความปลอดภัย:</strong> กรุณาตั้งรหัสผ่านใหม่สำหรับใช้งานสมุดบันทึกนี้โดยเฉพาะ <strong>ห้ามใช้รหัสผ่านเดียวกับอีเมลหรือบัญชีธนาคาร</strong> และควรจดบันทึกเก็บไว้ (เนื่องจากระบบยังไม่มีปุ่มลืมรหัสผ่าน)
+          </div>
         </div>
         <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-medium shadow-sm transition">
           ลงทะเบียนและเข้าใช้งาน
@@ -614,7 +630,7 @@
       const healths = db.Health.filter(function(h) { return String(h.catId) === String(currentCatId); });
       const weights = db.Weights.filter(function(w) { return String(w.catId) === String(currentCatId); }).sort(function(a, b) { return new Date(a.date) - new Date(b.date); });
       const expenses = db.Expenses.filter(function(e) { return String(e.catId) === String(currentCatId); });
-      const notes = db.Notes.filter(function(n) { return String(n.catId) === String(currentCatId); }).sort(function(a, b) { return new Date(b.date) - new Date(a.date); });
+      const notes = db.Notes.filter(function(n) { return String(n.catId) === String(currentCatId); }).sort(function(a, b) { return new Date(a.date) - new Date(b.date); });
 
       const latestW = weights.length ? weights[weights.length - 1] : null;
       const totalExp = expenses.reduce(function(sum, e) { return sum + Number(e.amount || 0); }, 0);
@@ -653,7 +669,7 @@
 
       document.getElementById('overviewHealthList').innerHTML = healths.slice(-3).reverse().map(function(h) {
         return '<div class="flex justify-between items-center border-b border-stone-100 pb-1.5">' +
-          '<div><div class="font-medium text-stone-800">' + h.title + '</div><div class="text-[11px] text-stone-400">' + fmtDate(h.date) + '</div></div>' +
+          '<div><div class="font-medium text-stone-800">' + h.title + '</div><div class-[11px] text-stone-400">' + fmtDate(h.date) + '</div></div>' +
           '<span class="text-[11px] bg-orange-100 text-orange-700 px-2 py-0.5 rounded-md shrink-0">' + h.type + '</span>' +
         '</div>';
       }).join('') || '<div class="text-stone-400">ยังไม่มีข้อมูลสุขภาพ</div>';
