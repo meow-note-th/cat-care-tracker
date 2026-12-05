@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cat Care & Health Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Prompt', sans-serif; background-color: #FFF9F2; color: #3D2C1E; }
+    .card-shadow { box-shadow: 0 4px 20px rgba(245, 130, 32, 0.08); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+  </style>
+</head>
+<body class="min-h-screen pb-12">
+
+  <div id="loader" class="fixed inset-0 bg-black/40 z-50 hidden items-center justify-center">
+    <div class="bg-white px-6 py-4 rounded-2xl shadow-lg flex items-center gap-3">
+      <div class="w-5 h-5 border-2 border-orange-500 border-t-transparent rounded-full animate-spin"></div>
+      <span class="text-sm font-medium text-stone-700" id="loaderText">กำลังซิงก์ข้อมูล...</span>
+    </div>
+  </div>
+
+  <div id="authScreen" class="min-h-screen flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-7 card-shadow border border-orange-100">
+      <div class="text-center mb-6">
+        <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-white text-3xl shadow-md mb-3">🐱</div>
+        <h1 class="text-xl font-bold text-stone-800">Cat Care & Health Tracker</h1>
+        <p class="text-xs text-stone-500 mt-1">สมุดบันทึกประจำตัวน้องแมวสุดที่รัก • ซิงก์ข้อมูลทุกอุปกรณ์</p>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 bg-orange-50 p-1 rounded-xl mb-5 text-sm font-medium">
+        <button type="button" id="btnShowLogin" onclick="setAuthMode('login')" class="py-2 rounded-lg bg-white text-orange-600 shadow-xs">เข้าสู่ระบบ</button>
+        <button type="button" id="btnShowRegister" onclick="setAuthMode('register')" class="py-2 rounded-lg text-stone-600">ลงทะเบียนฟรี</button>
+      </div>
+
+      <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-3.5 text-sm">
+        <div>
+          <label class="text-xs text-stone-600 block mb-1">อีเมล (Email)</label>
+          <input required type="email" id="loginEmail" placeholder="example@email.com" class="w-full border border-orange-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-orange-400">
+        </div>
+        <div>
+          <label class="text-xs text-stone-600 block mb-1">รหัสผ่าน</label>
+          <input required type="password" id="loginPass" placeholder="กรอกรหัสผ่านของคุณ" class="w-full border border-orange-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-orange-400">
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-medium shadow-sm transition">
+          เข้าสู่ระบบ
+        </button>
+      </form>
+
+      <form id="registerForm" onsubmit="handleRegister(event)" class="hidden space-y-3.5 text-sm">
+        <div>
+          <label class="text-xs text-stone-600 block mb-1">ชื่อเล่น / ชื่อทาสแมว</label>
+          <input required id="regName" placeholder="เช่น ทาสแมวส้ม" class="w-full border border-orange-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-orange-400">
+        </div>
+        <div>
+          <label class="text-xs text-stone-600 block mb-1">อีเมลสำหรับลงทะเบียน</label>
+          <input required type="email" id="regEmail" placeholder="example@email.com" class="w-full border border-orange-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-orange-400">
+        </div>
+        <div>
+          <label class="text-xs text-stone-600 block mb-1">ตั้งรหัสผ่าน (อย่างน้อย 4 ตัวอักษร)</label>
+          <input required type="password" id="regPass" placeholder="ตั้งรหัสผ่าน" class="w-full border border-orange-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-orange-400">
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-medium shadow-sm transition">
+          ลงทะเบียนและเข้าใช้งาน
+        </button>
+      </form>
+
+      <p id="authMsg" class="text-xs text-red-500 text-center mt-3 min-h-[18px]"></p>
+      <p class="text-[11px] text-stone-400 text-center mt-1">
+        ข้อมูลทั้งหมดเชื่อมต่อกับฐานข้อมูลกลาง เปิดดูตรงกันทั้งมือถือและคอมพิวเตอร์
+      </p>
+    </div>
+  </div>
+
+  <div id="appScreen" class="hidden max-w-5xl mx-auto px-4 pt-6">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-white text-2xl shadow-md">🐱</div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold text-stone-800">Cat Care & Health Tracker</h1>
+          <p class="text-xs text-stone-500">บัญชี: <span id="userEmailLabel" class="font-medium text-orange-600">-</span></p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="catSelector" onchange="selectCat(this.value)" class="bg-white border border-orange-200 rounded-xl px-3.5 py-2 text-sm font-medium shadow-xs focus:outline-none focus:ring-2 focus:ring-orange-400"></select>
+        <button onclick="syncServerData()" title="อัปเดตข้อมูลล่าสุด" class="bg-white border border-orange-200 hover:bg-orange-50 text-orange-600 px-3 py-2 rounded-xl text-sm font-medium">รีเฟรช</button>
+        <button onclick="openModal('catModal')" class="bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white px-4 py-2 rounded-xl text-sm font-medium shadow-sm transition">+ เพิ่มแมว</button>
+        <button onclick="handleLogout()" class="bg-white border border-stone-200 hover:bg-stone-100 text-stone-600 px-3 py-2 rounded-xl text-xs font-medium">ออกจากระบบ</button>
+      </div>
+    </div>
+
+    <div id="emptyCatState" class="hidden bg-white rounded-3xl p-10 text-center card-shadow border border-orange-100">
+      <div class="text-5xl mb-3">🐾</div>
+      <h2 class="text-lg font-bold text-stone-800 mb-1">ยังไม่มีข้อมูลน้องแมว</h2>
+      <p class="text-sm text-stone-500 mb-4">เริ่มต้นด้วยการเพิ่มโปรไฟล์น้องแมวตัวแรกของคุณเลย!</p>
+      <button onclick="openModal('catModal')" class="bg-orange-500 hover:bg-orange-600 text-white px-6 py-2.5 rounded-xl text-sm font-medium">+ เพิ่มน้องแมวตัวแรก</button>
+    </div>
+
+    <div id="mainDashboard" class="hidden">
+      <div class="bg-gradient-to-r from-amber-400 via-orange-400 to-orange-500 rounded-3xl p-6 text-white shadow-lg mb-6 relative overflow-hidden">
+        <div class="flex flex-col sm:flex-row items-center sm:items-start gap-5 relative z-10 text-center sm:text-left">
+          <div class="relative shrink-0">
+            <div class="w-24 h-24 rounded-2xl bg-white/25 border-2 border-white/70 flex items-center justify-center text-2xl font-bold overflow-hidden shadow-inner" id="catAvatarBox">🐱</div>
+            <label for="catPhotoInput" title="เปลี่ยนรูปน้องแมว" class="absolute -bottom-2 -right-2 w-8 h-8 rounded-full bg-white text-orange-500 shadow-md flex items-center justify-center cursor-pointer hover:bg-orange-50 text-xs font-bold">รูป</label>
+            <input type="file" id="catPhotoInput" accept="image/*" onchange="handleCatPhoto(event)" class="hidden">
+          </div>
+
+          <div class="flex-1 w-full">
+            <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2 mb-1">
+              <h2 class="text-2xl font-bold" id="catName">-</h2>
+              <span class="bg-white/25 text-xs px-2.5 py-0.5 rounded-full" id="catGender">-</span>
+              <span class="bg-white/25 text-xs px-2.5 py-0.5 rounded-full" id="catNeutered">-</span>
+            </div>
+            <p class="text-sm text-orange-50 mb-4" id="catBreedBirth">-</p>
+            <div class="grid grid-cols-3 gap-2.5 max-w-md mx-auto sm:mx-0">
+              <div class="bg-white/20 rounded-xl p-2.5 text-center">
+                <div class="text-[11px] text-orange-100">อายุ</div>
+                <div class="text-sm font-bold" id="catAge">-</div>
+              </div>
+              <div class="bg-white/20 rounded-xl p-2.5 text-center">
+                <div class="text-[11px] text-orange-100">น้ำหนักล่าสุด</div>
+                <div class="text-sm font-bold" id="catLatestWeight">-</div>
+              </div>
+              <div class="bg-white/20 rounded-xl p-2.5 text-center">
+                <div class="text-[11px] text-orange-100">ค่าใช้จ่ายรวม</div>
+                <div class="text-sm font-bold" id="catTotalExpense">0 บาท</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex gap-2 overflow-x-auto no-scrollbar pb-2 mb-5">
+        <button onclick="switchTab('overview')" id="tab-overview" class="tab-btn shrink-0 bg-orange-500 text-white px-4 py-2 rounded-xl text-sm font-medium shadow-xs">สรุปภาพรวม</button>
+        <button onclick="switchTab('health')" id="tab-health" class="tab-btn shrink-0 bg-white text-stone-600 hover:bg-orange-50 px-4 py-2 rounded-xl text-sm font-medium border border-orange-100">ประวัติสุขภาพ</button>
+        <button onclick="switchTab('weight')" id="tab-weight" class="tab-btn shrink-0 bg-white text-stone-600 hover:bg-orange-50 px-4 py-2 rounded-xl text-sm font-medium border border-orange-100">บันทึกน้ำหนัก</button>
+        <button onclick="switchTab('expense')" id="tab-expense" class="tab-btn shrink-0 bg-white text-stone-600 hover:bg-orange-50 px-4 py-2 rounded-xl text-sm font-medium border border-orange-100">ค่าใช้จ่าย</button>
+        <button onclick="switchTab('diary')" id="tab-diary" class="tab-btn shrink-0 bg-white text-stone-600 hover:bg-orange-50 px-4 py-2 rounded-xl text-sm font-medium border border-orange-100">ไดอารี่</button>
+        <button onclick="switchTab('manage')" id="tab-manage" class="tab-btn shrink-0 bg-white text-stone-600 hover:bg-orange-50 px-4 py-2 rounded-xl text-sm font-medium border border-orange-100">จัดการแมว</button>
+      </div>
+
+      <div id="view-overview" class="space-y-6">
+        <div class="bg-white rounded-2xl p-5 card-shadow border-l-4 border-amber-400">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="font-bold text-stone-800 text-sm">รายการที่ใกล้ถึงกำหนด (ใน 30 วัน)</h3>
+            <span class="bg-amber-100 text-amber-800 text-xs px-2.5 py-0.5 rounded-full font-medium" id="upcomingCount">0 รายการ</span>
+          </div>
+          <div id="upcomingList" class="grid sm:grid-cols-2 gap-3 text-sm text-stone-500">ไม่มีรายการนัดหมายเร็ว ๆ นี้</div>
+        </div>
+
+        <div class="grid md:grid-cols-3 gap-5">
+          <div class="bg-white rounded-2xl p-5 card-shadow flex flex-col justify-between">
+            <div>
+              <div class="flex justify-between items-center mb-3">
+                <h4 class="font-bold text-sm text-stone-800">สรุปประวัติสุขภาพล่าสุด</h4>
+                <button onclick="switchTab('health')" class="text-xs text-orange-500 hover:underline">ดูทั้งหมด</button>
+              </div>
+              <div id="overviewHealthList" class="space-y-2.5 text-xs text-stone-600 mb-4">ยังไม่มีข้อมูล</div>
+            </div>
+            <button onclick="openModal('healthModal')" class="w-full py-2 bg-orange-50 hover:bg-orange-100 text-orange-600 rounded-xl text-xs font-medium">+ เพิ่มบันทึกสุขภาพ</button>
+          </div>
+
+          <div class="bg-white rounded-2xl p-5 card-shadow flex flex-col justify-between">
+            <div>
+              <div class="flex justify-between items-center mb-3">
+                <h4 class="font-bold text-sm text-stone-800">แนวโน้มน้ำหนัก</h4>
+                <button onclick="switchTab('weight')" class="text-xs text-orange-500 hover:underline">ดูกราฟ</button>
+              </div>
+              <div class="text-center py-4">
+                <div class="text-3xl font-bold text-orange-500" id="overviewWeightVal">-</div>
+                <div class="text-xs text-stone-400 mt-1" id="overviewWeightDate">ยังไม่มีบันทึกน้ำหนัก</div>
+              </div>
+            </div>
+            <button onclick="openModal('weightModal')" class="w-full py-2 bg-orange-50 hover:bg-orange-100 text-orange-600 rounded-xl text-xs font-medium">+ ชั่งน้ำหนักใหม่</button>
+          </div>
+
+          <div class="bg-white rounded-2xl p-5 card-shadow flex flex-col justify-between">
+            <div>
+              <div class="flex justify-between items-center mb-3">
+                <h4 class="font-bold text-sm text-stone-800">สรุปค่าใช้จ่าย</h4>
+                <button onclick="switchTab('expense')" class="text-xs text-orange-500 hover:underline">ดูรายละเอียด</button>
+              </div>
+              <div class="text-center py-4">
+                <div class="text-3xl font-bold text-stone-800" id="overviewExpenseVal">0 บาท</div>
+                <div class="text-xs text-stone-400 mt-1">ยอดรวมสะสมทั้งหมด</div>
+              </div>
+            </div>
+            <button onclick="openModal('expenseModal')" class="w-full py-2 bg-orange-50 hover:bg-orange-100 text-orange-600 rounded-xl text-xs font-medium">+ บันทึกค่าใช้จ่าย</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="view-health" class="hidden bg-white rounded-2xl p-6 card-shadow">
+        <div class="flex justify-between items-center mb-4">
+          <h3 class="font-bold text-stone-800">ประวัติวัคซีน / ถ่ายพยาธิ / การรักษา</h3>
+          <button onclick="openModal('healthModal')" class="bg-orange-500 text-white px-4 py-2 rounded-xl text-xs font-medium">+ เพิ่มรายการ</button>
+        </div>
+        <div id="fullHealthList" class="space-y-3"></div>
+      </div>
+
+      <div id="view-weight" class="hidden bg-white rounded-2xl p-6 card-shadow">
+        <div class="flex justify-between items-center mb-4">
+          <h3 class="font-bold text-stone-800">กราฟพัฒนาการน้ำหนัก (กิโลกรัม)</h3>
+          <button onclick="openModal('weightModal')" class="bg-orange-500 text-white px-4 py-2 rounded-xl text-xs font-medium">+ บันทึกน้ำหนัก</button>
+        </div>
+        <div class="h-64 mb-6"><canvas id="weightChart"></canvas></div>
+        <div id="fullWeightList" class="space-y-2"></div>
+      </div>
+
+      <div id="view-expense" class="hidden bg-white rounded-2xl p-6 card-shadow">
+        <div class="flex justify-between items-center mb-4">
+          <h3 class="font-bold text-stone-800">รายการค่าใช้จ่ายทั้งหมด</h3>
+          <button onclick="openModal('expenseModal')" class="bg-orange-500 text-white px-4 py-2 rounded-xl text-xs font-medium">+ บันทึกค่าใช้จ่าย</button>
+        </div>
+        <div id="fullExpenseList" class="space-y-2.5"></div>
+      </div>
+
+      <div id="view-diary" class="hidden bg-white rounded-2xl p-6 card-shadow">
+        <div class="flex justify-between items-center mb-4">
+          <h3 class="font-bold text-stone-800">ไดอารี่และพฤติกรรมประจำวัน</h3>
+          <button onclick="openModal('diaryModal')" class="bg-orange-500 text-white px-4 py-2 rounded-xl text-xs font-medium">+ เขียนบันทึกใหม่</button>
+        </div>
+        <div id="fullDiaryList" class="space-y-3"></div>
+      </div>
+
+      <div id="view-manage" class="hidden bg-white rounded-2xl p-6 card-shadow">
+        <div class="flex justify-between items-center mb-4">
+          <h3 class="font-bold text-stone-800">รายชื่อน้องแมวทั้งหมดในบัญชีนี้</h3>
+          <button onclick="openModal('catModal')" class="bg-orange-500 text-white px-4 py-2 rounded-xl text-xs font-medium">+ เพิ่มแมว</button>
+        </div>
+        <div id="manageCatList" class="space-y-3"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="catModal" class="fixed inset-0 bg-black/40 z-40 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6">
+      <h3 class="font-bold text-lg mb-4">เพิ่มน้องแมวใหม่</h3>
+      <form onsubmit="submitCat(event)" class="space-y-3 text-sm">
+        <input required id="inCatName" placeholder="ชื่อน้องแมว เช่น ส้มจี๊ด" class="w-full border rounded-xl px-3 py-2">
+        <input required id="inCatBreed" placeholder="สายพันธุ์ เช่น ไทย / สก็อตติชโฟลด์" class="w-full border rounded-xl px-3 py-2">
+        <div class="grid grid-cols-2 gap-2">
+          <select id="inCatGender" class="border rounded-xl px-3 py-2">
+            <option value="ตัวผู้">ตัวผู้</option>
+            <option value="ตัวเมีย">ตัวเมีย</option>
+          </select>
+          <select id="inCatNeutered" class="border rounded-xl px-3 py-2">
+            <option value="ทำหมันแล้ว">ทำหมันแล้ว</option>
+            <option value="ยังไม่ทำหมัน">ยังไม่ทำหมัน</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="text-xs text-stone-500">วันเกิด</label><input required type="date" id="inCatBirth" class="w-full border rounded-xl px-3 py-2"></div>
+          <div><label class="text-xs text-stone-500">สีขน</label><input id="inCatColor" placeholder="เช่น ส้มซ่า" class="w-full border rounded-xl px-3 py-2"></div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('catModal')" class="px-4 py-2 rounded-xl bg-stone-100">ยกเลิก</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-orange-500 text-white font-medium">บันทึก</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="healthModal" class="fixed inset-0 bg-black/40 z-40 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6">
+      <h3 class="font-bold text-lg mb-4">บันทึกประวัติสุขภาพ</h3>
+      <form onsubmit="submitHealth(event)" class="space-y-3 text-sm">
+        <select id="inHealthType" class="w-full border rounded-xl px-3 py-2">
+          <option value="วัคซีน">วัคซีน</option>
+          <option value="ถ่ายพยาธิ/เห็บหมัด">ถ่ายพยาธิ/เห็บหมัด</option>
+          <option value="รักษาพยาบาล">รักษาพยาบาล</option>
+        </select>
+        <input required id="inHealthTitle" placeholder="ชื่อรายการ เช่น ฉีดวัคซีนพิษสุนัขบ้า + ไข้หัด" class="w-full border rounded-xl px-3 py-2">
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="text-xs text-stone-500">วันที่ทำรายการ</label><input required type="date" id="inHealthDate" class="w-full border rounded-xl px-3 py-2"></div>
+          <div><label class="text-xs text-stone-500">วันนัดครั้งถัดไป (ถ้ามี)</label><input type="date" id="inHealthNext" class="w-full border rounded-xl px-3 py-2"></div>
+        </div>
+        <input id="inHealthNote" placeholder="หมายเหตุเพิ่มเติม (คลินิก/อาการ)" class="w-full border rounded-xl px-3 py-2">
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('healthModal')" class="px-4 py-2 rounded-xl bg-stone-100">ยกเลิก</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-orange-500 text-white font-medium">บันทึก</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="weightModal" class="fixed inset-0 bg-black/40 z-40 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6">
+      <h3 class="font-bold text-lg mb-4">บันทึกน้ำหนักใหม่</h3>
+      <form onsubmit="submitWeight(event)" class="space-y-3 text-sm">
+        <input required type="date" id="inWeightDate" class="w-full border rounded-xl px-3 py-2">
+        <input required type="number" step="0.01" id="inWeightVal" placeholder="น้ำหนัก (กิโลกรัม) เช่น 3.80" class="w-full border rounded-xl px-3 py-2">
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('weightModal')" class="px-4 py-2 rounded-xl bg-stone-100">ยกเลิก</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-orange-500 text-white font-medium">บันทึก</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="expenseModal" class="fixed inset-0 bg-black/40 z-40 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6">
+      <h3 class="font-bold text-lg mb-4">บันทึกค่าใช้จ่าย</h3>
+      <form onsubmit="submitExpense(event)" class="space-y-3 text-sm">
+        <select id="inExpCat" class="w-full border rounded-xl px-3 py-2">
+          <option value="อาหาร/ขนม">อาหาร/ขนม</option>
+          <option value="ทรายแมว">ทรายแมว</option>
+          <option value="ค่ารักษา/วัคซีน">ค่ารักษา/วัคซีน</option>
+          <option value="ของใช้/ของเล่น">ของใช้/ของเล่น</option>
+        </select>
+        <input required id="inExpTitle" placeholder="รายละเอียด เช่น อาหารเม็ด 2 กก." class="w-full border rounded-xl px-3 py-2">
+        <div class="grid grid-cols-2 gap-2">
+          <input required type="number" id="inExpAmount" placeholder="จำนวนเงิน (บาท)" class="border rounded-xl px-3 py-2">
+          <input required type="date" id="inExpDate" class="border rounded-xl px-3 py-2">
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('expenseModal')" class="px-4 py-2 rounded-xl bg-stone-100">ยกเลิก</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-orange-500 text-white font-medium">บันทึก</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="diaryModal" class="fixed inset-0 bg-black/40 z-40 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6">
+      <h3 class="font-bold text-lg mb-4">เขียนไดอารี่ประจำวัน</h3>
+      <form onsubmit="submitDiary(event)" class="space-y-3 text-sm">
+        <div class="grid grid-cols-2 gap-2">
+          <select id="inDiaryMood" class="border rounded-xl px-3 py-2">
+            <option value="ร่าเริง/อ้อน">ร่าเริง/อ้อน</option>
+            <option value="นอนทั้งวัน">นอนทั้งวัน</option>
+            <option value="ซน/ป่วน">ซน/ป่วน</option>
+            <option value="ซึม/ไม่สบาย">ซึม/ไม่สบาย</option>
+          </select>
+          <input required type="date" id="inDiaryDate" class="border rounded-xl px-3 py-2">
+        </div>
+        <textarea required id="inDiaryDetail" rows="3" placeholder="เล่าเรื่องราวหรืออาการของน้องวันนี้..." class="w-full border rounded-xl px-3 py-2"></textarea>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('diaryModal')" class="px-4 py-2 rounded-xl bg-stone-100">ยกเลิก</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-orange-500 text-white font-medium">บันทึก</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const SESSION_KEY = 'meowNoteEmailUser';
+    let currentUser = null;
+    let db = { Cats: [], Health: [], Weights: [], Expenses: [], Notes: [] };
+    let currentCatId = null;
+    let weightChartInstance = null;
+
+    function showLoader(show, text) {
+      const msg = text || 'กำลังซิงก์ข้อมูล...';
+      const el = document.getElementById('loader');
+      document.getElementById('loaderText').textContent = msg;
+      el.classList.toggle('hidden', !show);
+      el.classList.toggle('flex', show);
+    }
+
+    function resolvePhotoSrc(rawUrl) {
+      const val = String(rawUrl || '').trim();
+      if (!val) return '';
+      if (val.startsWith('data:image/')) return val;
+      const driveMatch = val.match(/(?:\/file\/d\/|[?&]id=)([a-zA-Z0-9_-]{10,})/);
+      if (driveMatch && driveMatch[1]) {
+        return 'https://lh3.googleusercontent.com/d/' + driveMatch[1];
+      }
+      return val;
+    }
+
+    function setAuthMode(mode) {
+      const isLogin = mode === 'login';
+      document.getElementById('loginForm').classList.toggle('hidden', !isLogin);
+      document.getElementById('registerForm').classList.toggle('hidden', isLogin);
+      document.getElementById('btnShowLogin').className = isLogin
+        ? 'py-2 rounded-lg bg-white text-orange-600 shadow-xs'
+        : 'py-2 rounded-lg text-stone-600';
+      document.getElementById('btnShowRegister').className = !isLogin
+        ? 'py-2 rounded-lg bg-white text-orange-600 shadow-xs'
+        : 'py-2 rounded-lg text-stone-600';
+      document.getElementById('authMsg').textContent = '';
+    }
+
+    function syncServerData() {
+      if (!currentUser || !currentUser.userId) {
+        showLoader(false);
+        handleLogout();
+        return;
+      }
+      showLoader(true, 'กำลังดึงข้อมูลจากฐานข้อมูล...');
+      google.script.run
+        .withSuccessHandler(function(serverData) {
+          showLoader(false);
+          if (serverData && serverData._error) {
+            alert('ฝั่งเซิร์ฟเวอร์แจ้งเตือน: ' + serverData._error);
+          }
+          db = serverData || { Cats: [], Health: [], Weights: [], Expenses: [], Notes: [] };
+          if (!currentCatId || !db.Cats.find(function(c) { return String(c.id) === String(currentCatId); })) {
+            currentCatId = db.Cats.length ? db.Cats[0].id : null;
+          }
+          renderCatSelector();
+        })
+        .withFailureHandler(function(err) {
+          showLoader(false);
+          alert('ดึงข้อมูลไม่สำเร็จ: ' + (err && err.message ? err.message : err));
+          renderCatSelector();
+        })
+        .getUserData(currentUser.userId);
+    }
+
+    function enterApp(user) {
+      if (!user || !user.userId) {
+        handleLogout();
+        return;
+      }
+      currentUser = user;
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(user));
+      document.getElementById('authScreen').classList.add('hidden');
+      document.getElementById('appScreen').classList.remove('hidden');
+      document.getElementById('userEmailLabel').textContent = user.displayName + ' (' + user.email + ')';
+      syncServerData();
+    }
+
+    function handleLogin(e) {
+      e.preventDefault();
+      document.getElementById('authMsg').textContent = '';
+      showLoader(true, 'กำลังเข้าสู่ระบบ...');
+      const email = document.getElementById('loginEmail').value;
+      const pass = document.getElementById('loginPass').value;
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          showLoader(false);
+          if (res && res.status === 'success') {
+            enterApp(res.user);
+          } else {
+            document.getElementById('authMsg').textContent = (res && res.message) || 'เข้าสู่ระบบไม่สำเร็จ';
+          }
+        })
+        .withFailureHandler(function(err) {
+          showLoader(false);
+          document.getElementById('authMsg').textContent = 'เกิดข้อผิดพลาด: ' + (err && err.message ? err.message : err);
+        })
+        .loginWithEmail(email, pass);
+    }
+
+    function handleRegister(e) {
+      e.preventDefault();
+      document.getElementById('authMsg').textContent = '';
+      showLoader(true, 'กำลังลงทะเบียนอีเมล...');
+      const name = document.getElementById('regName').value;
+      const email = document.getElementById('regEmail').value;
+      const pass = document.getElementById('regPass').value;
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          showLoader(false);
+          if (res && res.status === 'success') {
+            enterApp(res.user);
+          } else {
+            document.getElementById('authMsg').textContent = (res && res.message) || 'ลงทะเบียนไม่สำเร็จ';
+          }
+        })
+        .withFailureHandler(function(err) {
+          showLoader(false);
+          document.getElementById('authMsg').textContent = 'เกิดข้อผิดพลาด: ' + (err && err.message ? err.message : err);
+        })
+        .registerWithEmail(email, pass, name);
+    }
+
+    function handleLogout() {
+      currentUser = null;
+      currentCatId = null;
+      db = { Cats: [], Health: [], Weights: [], Expenses: [], Notes: [] };
+      sessionStorage.removeItem(SESSION_KEY);
+      document.getElementById('appScreen').classList.add('hidden');
+      document.getElementById('authScreen').classList.remove('hidden');
+      document.getElementById('loginForm').reset();
+      document.getElementById('authMsg').textContent = '';
+    }
+
+    function handleCatPhoto(e) {
+      const file = e.target.files[0];
+      if (!file || !currentCatId) return;
+      const reader = new FileReader();
+      reader.onload = function(ev) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement('canvas');
+          const size = 160;
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          const minSide = Math.min(img.width, img.height);
+          const sx = (img.width - minSide) / 2;
+          const sy = (img.height - minSide) / 2;
+          ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+          const base64Photo = canvas.toDataURL('image/jpeg', 0.7);
+
+          showLoader(true, 'กำลังอัปโหลดรูปภาพ...');
+          google.script.run
+            .withSuccessHandler(function(res) {
+              showLoader(false);
+              e.target.value = '';
+              if (res && res.status === 'error') {
+                alert(res.message);
+                return;
+              }
+              const cat = db.Cats.find(function(c) { return String(c.id) === String(currentCatId); });
+              if (cat) {
+                cat.photo = base64Photo;
+                cat.photoUrl = base64Photo;
+              }
+              renderDashboard();
+            })
+            .withFailureHandler(function(err) {
+              showLoader(false);
+              e.target.value = '';
+              alert('อัปโหลดรูปไม่สำเร็จ: ' + (err && err.message ? err.message : err));
+            })
+            .updateCatPhoto(currentCatId, base64Photo);
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function fmtDate(d) {
+      if (!d) return '-';
+      const dt = new Date(d);
+      if (isNaN(dt)) return String(d).slice(0, 10);
+      return dt.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
+    }
+
+    function calcAge(birthDate) {
+      if (!birthDate) return '-';
+      const b = new Date(birthDate);
+      const now = new Date();
+      let months = (now.getFullYear() - b.getFullYear()) * 12 + (now.getMonth() - b.getMonth());
+      if (months < 0) return '0 เดือน';
+      const y = Math.floor(months / 12);
+      const m = months % 12;
+      return y > 0 ? (y + ' ขวบ ' + m + ' เดือน') : (m + ' เดือน');
+    }
+
+    function renderCatSelector() {
+      const sel = document.getElementById('catSelector');
+      if (!db.Cats || !db.Cats.length) {
+        document.getElementById('emptyCatState').classList.remove('hidden');
+        document.getElementById('mainDashboard').classList.add('hidden');
+        sel.innerHTML = '<option>ยังไม่มีแมว</option>';
+        return;
+      }
+      document.getElementById('emptyCatState').classList.add('hidden');
+      document.getElementById('mainDashboard').classList.remove('hidden');
+
+      if (!currentCatId || !db.Cats.find(function(c) { return String(c.id) === String(currentCatId); })) {
+        currentCatId = db.Cats[0].id;
+      }
+      sel.innerHTML = db.Cats.map(function(c) {
+        const selected = String(c.id) === String(currentCatId) ? 'selected' : '';
+        return '<option value="' + c.id + '" ' + selected + '>' + c.name + ' (' + calcAge(c.birthDate) + ')</option>';
+      }).join('');
+      renderDashboard();
+    }
+
+    function selectCat(id) {
+      currentCatId = id;
+      renderDashboard();
+    }
+
+    function renderDashboard() {
+      const cat = db.Cats.find(function(c) { return String(c.id) === String(currentCatId); });
+      if (!cat) return;
+
+      const healths = db.Health.filter(function(h) { return String(h.catId) === String(currentCatId); });
+      const weights = db.Weights.filter(function(w) { return String(w.catId) === String(currentCatId); }).sort(function(a, b) { return new Date(a.date) - new Date(b.date); });
+      const expenses = db.Expenses.filter(function(e) { return String(e.catId) === String(currentCatId); });
+      const notes = db.Notes.filter(function(n) { return String(n.catId) === String(currentCatId); }).sort(function(a, b) { return new Date(b.date) - new Date(a.date); });
+
+      const latestW = weights.length ? weights[weights.length - 1] : null;
+      const totalExp = expenses.reduce(function(sum, e) { return sum + Number(e.amount || 0); }, 0);
+
+      const avatarBox = document.getElementById('catAvatarBox');
+      const photoSrc = resolvePhotoSrc(cat.photo || cat.photoUrl);
+      const fallbackText = cat.name ? cat.name.slice(0, 6) : '🐱';
+      if (photoSrc) {
+        avatarBox.innerHTML = '<img src="' + photoSrc + '" class="w-full h-full object-cover" onerror="this.parentElement.textContent=\'' + fallbackText + '\'">';
+      } else {
+        avatarBox.textContent = fallbackText;
+      }
+
+      document.getElementById('catName').textContent = cat.name;
+      document.getElementById('catGender').textContent = cat.gender || '-';
+      document.getElementById('catNeutered').textContent = cat.neutered || 'ทำหมันแล้ว';
+      document.getElementById('catBreedBirth').textContent = 'พันธุ์ ' + (cat.breed || '-') + ' (' + (cat.color || '-') + ') • เกิด ' + fmtDate(cat.birthDate);
+      document.getElementById('catAge').textContent = calcAge(cat.birthDate);
+      document.getElementById('catLatestWeight').textContent = latestW ? (latestW.weight + ' kg') : '-';
+      document.getElementById('catTotalExpense').textContent = totalExp.toLocaleString() + ' บาท';
+
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const upcoming = healths.filter(function(h) { return h.nextDate && new Date(h.nextDate) >= today; })
+        .sort(function(a, b) { return new Date(a.nextDate) - new Date(b.nextDate); });
+      document.getElementById('upcomingCount').textContent = upcoming.length + ' รายการ';
+      document.getElementById('upcomingList').innerHTML = upcoming.length
+        ? upcoming.map(function(u) {
+            const diffDays = Math.ceil((new Date(u.nextDate) - today) / (1000 * 60 * 60 * 24));
+            return '<div class="border border-orange-100 rounded-xl p-3 flex justify-between items-center bg-orange-50/40">' +
+              '<div><div class="font-semibold text-stone-800">' + u.title + '</div><div class="text-xs text-stone-500">กำหนด: ' + fmtDate(u.nextDate) + '</div></div>' +
+              '<span class="bg-emerald-100 text-emerald-700 text-xs px-2.5 py-1 rounded-lg font-medium shrink-0">อีก ' + diffDays + ' วัน</span>' +
+            '</div>';
+          }).join('')
+        : '<div class="text-xs text-stone-400">ไม่มีรายการนัดหมายที่กำลังจะมาถึง</div>';
+
+      document.getElementById('overviewHealthList').innerHTML = healths.slice(-3).reverse().map(function(h) {
+        return '<div class="flex justify-between items-center border-b border-stone-100 pb-1.5">' +
+          '<div><div class="font-medium text-stone-800">' + h.title + '</div><div class="text-[11px] text-stone-400">' + fmtDate(h.date) + '</div></div>' +
+          '<span class="text-[11px] bg-orange-100 text-orange-700 px-2 py-0.5 rounded-md shrink-0">' + h.type + '</span>' +
+        '</div>';
+      }).join('') || '<div class="text-stone-400">ยังไม่มีข้อมูลสุขภาพ</div>';
+
+      document.getElementById('overviewWeightVal').textContent = latestW ? (latestW.weight + ' กก.') : '-';
+      document.getElementById('overviewWeightDate').textContent = latestW ? ('อัปเดตเมื่อ ' + fmtDate(latestW.date)) : 'ยังไม่มีบันทึกน้ำหนัก';
+      document.getElementById('overviewExpenseVal').textContent = totalExp.toLocaleString() + ' บาท';
+
+      document.getElementById('fullHealthList').innerHTML = healths.slice().reverse().map(function(h) {
+        return '<div class="border rounded-xl p-3.5 flex justify-between items-center">' +
+          '<div>' +
+            '<span class="text-xs bg-orange-100 text-orange-700 px-2 py-0.5 rounded-md mr-2">' + h.type + '</span>' +
+            '<span class="font-semibold text-sm">' + h.title + '</span>' +
+            '<div class="text-xs text-stone-500 mt-1">วันที่: ' + fmtDate(h.date) + (h.nextDate ? ' • นัดถัดไป: ' + fmtDate(h.nextDate) : '') + (h.note ? ' • ' + h.note : '') + '</div>' +
+          '</div>' +
+          '<button onclick="deleteItem(\'Health\',\'' + h.id + '\')" class="text-xs text-red-400 hover:text-red-600">ลบ</button>' +
+        '</div>';
+      }).join('') || '<p class="text-sm text-stone-400">ยังไม่มีประวัติสุขภาพ</p>';
+
+      document.getElementById('fullWeightList').innerHTML = weights.slice().reverse().map(function(w) {
+        return '<div class="border rounded-xl px-4 py-2.5 flex justify-between items-center text-sm">' +
+          '<span>' + fmtDate(w.date) + '</span>' +
+          '<span class="font-bold text-orange-600">' + w.weight + ' กก.</span>' +
+          '<button onclick="deleteItem(\'Weights\',\'' + w.id + '\')" class="text-xs text-red-400 hover:text-red-600">ลบ</button>' +
+        '</div>';
+      }).join('');
+
+      renderWeightChart(weights);
+
+      document.getElementById('fullExpenseList').innerHTML = expenses.slice().reverse().map(function(e) {
+        return '<div class="border rounded-xl p-3.5 flex justify-between items-center text-sm">' +
+          '<div>' +
+            '<span class="text-xs bg-amber-100 text-amber-800 px-2 py-0.5 rounded-md mr-2">' + e.category + '</span>' +
+            '<span class="font-medium">' + e.title + '</span>' +
+            '<div class="text-xs text-stone-400 mt-0.5">' + fmtDate(e.date) + '</div>' +
+          '</div>' +
+          '<div class="flex items-center gap-3">' +
+            '<span class="font-bold text-stone-800">' + Number(e.amount).toLocaleString() + ' บาท</span>' +
+            '<button onclick="deleteItem(\'Expenses\',\'' + e.id + '\')" class="text-xs text-red-400 hover:text-red-600">ลบ</button>' +
+          '</div>' +
+        '</div>';
+      }).join('') || '<p class="text-sm text-stone-400">ยังไม่มีรายการค่าใช้จ่าย</p>';
+
+      document.getElementById('fullDiaryList').innerHTML = notes.map(function(n) {
+        return '<div class="border rounded-xl p-4 bg-orange-50/30">' +
+          '<div class="flex justify-between items-center mb-1.5">' +
+            '<span class="text-sm font-semibold">' + n.mood + '</span>' +
+            '<div class="flex items-center gap-2">' +
+              '<span class="text-xs text-stone-400">' + fmtDate(n.date) + '</span>' +
+              '<button onclick="deleteItem(\'Notes\',\'' + n.id + '\')" class="text-xs text-red-400 hover:text-red-600">ลบ</button>' +
+            '</div>' +
+          '</div>' +
+          '<p class="text-sm text-stone-700">' + n.detail + '</p>' +
+        '</div>';
+      }).join('') || '<p class="text-sm text-stone-400">ยังไม่มีบันทึกประจำวัน</p>';
+
+      document.getElementById('manageCatList').innerHTML = db.Cats.map(function(c) {
+        return '<div class="border rounded-xl p-3.5 flex justify-between items-center text-sm">' +
+          '<div>' +
+            '<span class="font-bold text-stone-800">' + c.name + '</span>' +
+            '<span class="text-xs text-stone-500 ml-2">(' + c.breed + ' • ' + c.gender + ' • ' + (c.neutered || 'ทำหมันแล้ว') + ')</span>' +
+          '</div>' +
+          '<button onclick="deleteCat(\'' + c.id + '\')" class="text-xs text-red-400 hover:text-red-600">ลบโปรไฟล์</button>' +
+        '</div>';
+      }).join('');
+    }
+
+    function renderWeightChart(weights) {
+      const ctx = document.getElementById('weightChart');
+      if (weightChartInstance) weightChartInstance.destroy();
+      weightChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: weights.map(function(w) { return fmtDate(w.date); }),
+          datasets: [{
+            label: 'น้ำหนัก (กก.)',
+            data: weights.map(function(w) { return Number(w.weight); }),
+            borderColor: '#F97316',
+            backgroundColor: 'rgba(249, 115, 22, 0.15)',
+            tension: 0.35,
+            fill: true,
+            pointRadius: 5
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+    }
+
+    function switchTab(tab) {
+      ['overview', 'health', 'weight', 'expense', 'diary', 'manage'].forEach(function(t) {
+        document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById('tab-' + t);
+        if (t === tab) {
+          btn.className = 'tab-btn shrink-0 bg-orange-500 text-white px-4 py-2 rounded-xl text-sm font-medium shadow-xs';
+        } else {
+          btn.className = 'tab-btn shrink-0 bg-white text-stone-600 hover:bg-orange-50 px-4 py-2 rounded-xl text-sm font-medium border border-orange-100';
+        }
+      });
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.remove('hidden');
+      document.getElementById(id).classList.add('flex');
+    }
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+      document.getElementById(id).classList.remove('flex');
+    }
+
+    function saveToSheet(sheetName, recordObj, modalId, formEl) {
+      showLoader(true, 'กำลังบันทึกลง Google Sheets...');
+      google.script.run
+        .withSuccessHandler(function(res) {
+          showLoader(false);
+          if (res && res.status === 'error') {
+            alert(res.message);
+            return;
+          }
+          db[sheetName].push(recordObj);
+          if (sheetName === 'Cats') {
+            currentCatId = recordObj.id;
+            renderCatSelector();
+          } else {
+            renderDashboard();
+          }
+          if (modalId) closeModal(modalId);
+          if (formEl) formEl.reset();
+        })
+        .withFailureHandler(function(err) {
+          showLoader(false);
+          alert('บันทึกไม่สำเร็จ: ' + (err && err.message ? err.message : err));
+        })
+        .addRecord(sheetName, recordObj);
+    }
+
+    function deleteItem(sheet, id) {
+      if (!confirm('ต้องการลบรายการนี้ใช่ไหม?')) return;
+      showLoader(true, 'กำลังลบข้อมูล...');
+      google.script.run
+        .withSuccessHandler(function(res) {
+          showLoader(false);
+          if (res && res.status === 'error') {
+            alert(res.message);
+            return;
+          }
+          db[sheet] = db[sheet].filter(function(item) { return String(item.id) !== String(id); });
+          renderDashboard();
+        })
+        .withFailureHandler(function(err) {
+          showLoader(false);
+          alert('ลบไม่สำเร็จ: ' + (err && err.message ? err.message : err));
+        })
+        .deleteRecord(sheet, id);
+    }
+
+    function deleteCat(catId) {
+      if (!confirm('ต้องการลบโปรไฟล์แมวตัวนี้และข้อมูลทั้งหมดของน้องใช่ไหม?')) return;
+      showLoader(true, 'กำลังลบโปรไฟล์น้องแมว...');
+      google.script.run
+        .withSuccessHandler(function(res) {
+          showLoader(false);
+          if (res && res.status === 'error') {
+            alert(res.message);
+            return;
+          }
+          db.Cats = db.Cats.filter(function(c) { return String(c.id) !== String(catId); });
+          db.Health = db.Health.filter(function(h) { return String(h.catId) !== String(catId); });
+          db.Weights = db.Weights.filter(function(w) { return String(w.catId) !== String(catId); });
+          db.Expenses = db.Expenses.filter(function(e) { return String(e.catId) !== String(catId); });
+          db.Notes = db.Notes.filter(function(n) { return String(n.catId) !== String(catId); });
+          renderCatSelector();
+        })
+        .withFailureHandler(function(err) {
+          showLoader(false);
+          alert('ลบไม่สำเร็จ: ' + (err && err.message ? err.message : err));
+        })
+        .deleteRecord('Cats', catId);
+    }
+
+    function submitCat(e) {
+      e.preventDefault();
+      const record = {
+        id: 'CAT_' + Date.now(),
+        userId: currentUser.userId,
+        name: document.getElementById('inCatName').value,
+        breed: document.getElementById('inCatBreed').value,
+        gender: document.getElementById('inCatGender').value,
+        neutered: document.getElementById('inCatNeutered').value,
+        birthDate: document.getElementById('inCatBirth').value,
+        color: document.getElementById('inCatColor').value,
+        photo: '',
+        photoUrl: ''
+      };
+      saveToSheet('Cats', record, 'catModal', e.target);
+    }
+
+    function submitHealth(e) {
+      e.preventDefault();
+      const record = {
+        id: 'HL_' + Date.now(),
+        userId: currentUser.userId,
+        catId: currentCatId,
+        type: document.getElementById('inHealthType').value,
+        title: document.getElementById('inHealthTitle').value,
+        date: document.getElementById('inHealthDate').value,
+        nextDate: document.getElementById('inHealthNext').value,
+        note: document.getElementById('inHealthNote').value
+      };
+      saveToSheet('Health', record, 'healthModal', e.target);
+    }
+
+    function submitWeight(e) {
+      e.preventDefault();
+      const record = {
+        id: 'WT_' + Date.now(),
+        userId: currentUser.userId,
+        catId: currentCatId,
+        date: document.getElementById('inWeightDate').value,
+        weight: Number(document.getElementById('inWeightVal').value)
+      };
+      saveToSheet('Weights', record, 'weightModal', e.target);
+    }
+
+    function submitExpense(e) {
+      e.preventDefault();
+      const record = {
+        id: 'EX_' + Date.now(),
+        userId: currentUser.userId,
+        catId: currentCatId,
+        category: document.getElementById('inExpCat').value,
+        title: document.getElementById('inExpTitle').value,
+        amount: Number(document.getElementById('inExpAmount').value),
+        date: document.getElementById('inExpDate').value
+      };
+      saveToSheet('Expenses', record, 'expenseModal', e.target);
+    }
+
+    function submitDiary(e) {
+      e.preventDefault();
+      const record = {
+        id: 'NT_' + Date.now(),
+        userId: currentUser.userId,
+        catId: currentCatId,
+        mood: document.getElementById('inDiaryMood').value,
+        date: document.getElementById('inDiaryDate').value,
+        detail: document.getElementById('inDiaryDetail').value
+      };
+      saveToSheet('Notes', record, 'diaryModal', e.target);
+    }
+
+    const savedUser = sessionStorage.getItem(SESSION_KEY);
+    if (savedUser) {
+      try {
+        enterApp(JSON.parse(savedUser));
+      } catch (_) {
+        sessionStorage.removeItem(SESSION_KEY);
+      }
+    }
+  </script>
+</body>
+</html>
