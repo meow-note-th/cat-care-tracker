@@ -192,9 +192,9 @@
       </div>
 
       <div id="view-overview" class="space-y-6">
-        <div class="bg-white rounded-2xl p-5 card-shadow border-l-4 border-amber-400">
+        <div id="upcomingBox" class="bg-white rounded-2xl p-5 card-shadow border-l-4 border-amber-400">
           <div class="flex items-center justify-between mb-3">
-            <h3 class="font-bold text-stone-800 text-sm">รายการที่ใกล้ถึงกำหนด (ใน 30 วัน)</h3>
+            <h3 class="font-bold text-stone-800 text-sm">รายการนัดหมาย & เลยกำหนด (ใน 30 วัน)</h3>
             <span class="bg-amber-100 text-amber-800 text-xs px-2.5 py-0.5 rounded-full font-medium" id="upcomingCount">0 รายการ</span>
           </div>
           <div id="upcomingList" class="grid sm:grid-cols-2 gap-3 text-sm text-stone-500">ไม่มีรายการนัดหมายเร็ว ๆ นี้</div>
@@ -446,13 +446,6 @@
       } catch (_) {}
     }
 
-    function hasAnySubData(dataObj) {
-      if (!dataObj) return false;
-      return ['Health', 'Weights', 'Expenses', 'Notes'].some(function(k) {
-        return Array.isArray(dataObj[k]) && dataObj[k].length > 0;
-      });
-    }
-
     function showLoader(show, text) {
       const msg = text || 'กำลังซิงก์ข้อมูล...';
       const el = document.getElementById('loader');
@@ -515,12 +508,25 @@
           const hasCats = Array.isArray(incoming.Cats) && incoming.Cats.length > 0;
 
           if (hasCats) {
-            if (!hasAnySubData(incoming) && cachedData && hasAnySubData(cachedData)) {
-              incoming.Health = cachedData.Health || [];
-              incoming.Weights = cachedData.Weights || [];
-              incoming.Expenses = cachedData.Expenses || [];
-              incoming.Notes = cachedData.Notes || [];
-            }
+            ['Health', 'Weights', 'Expenses', 'Notes'].forEach(function(key) {
+              const newArr = Array.isArray(incoming[key]) ? incoming[key] : [];
+              const oldArr = (cachedData && Array.isArray(cachedData[key])) ? cachedData[key] : [];
+              if (newArr.length === 0 && oldArr.length > 0) {
+                incoming[key] = oldArr;
+              } else if (oldArr.length > 0) {
+                const newCatIds = new Set(newArr.map(function(row) { return String(row.catId || ''); }));
+                oldArr.forEach(function(oldRow) {
+                  const oldCid = String(oldRow.catId || '');
+                  if (oldCid && !newCatIds.has(oldCid)) {
+                    newArr.push(oldRow);
+                  }
+                });
+                incoming[key] = newArr;
+              } else {
+                incoming[key] = newArr;
+              }
+            });
+
             db = incoming;
             saveLocalBackup();
           } else if (cachedData && Array.isArray(cachedData.Cats) && cachedData.Cats.length > 0) {
@@ -665,16 +671,27 @@
       reader.readAsDataURL(file);
     }
 
+    function parseLocalDate(d) {
+      if (!d) return null;
+      const s = String(d).trim();
+      const isoMatch = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (isoMatch) {
+        return new Date(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3]));
+      }
+      const dt = new Date(s);
+      return isNaN(dt) ? null : new Date(dt.getFullYear(), dt.getMonth(), dt.getDate());
+    }
+
     function fmtDate(d) {
       if (!d) return '-';
-      const dt = new Date(d);
-      if (isNaN(dt)) return String(d).slice(0, 10);
+      const dt = parseLocalDate(d);
+      if (!dt) return String(d).slice(0, 10);
       return dt.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
     }
 
     function calcAge(birthDate) {
       if (!birthDate) return '-';
-      const b = new Date(birthDate);
+      const b = parseLocalDate(birthDate) || new Date(birthDate);
       const now = new Date();
       let months = (now.getFullYear() - b.getFullYear()) * 12 + (now.getMonth() - b.getMonth());
       if (months < 0) return '0 เดือน';
@@ -740,41 +757,60 @@
 
       const today = new Date();
       today.setHours(0, 0, 0, 0);
+
       const upcoming = healths
-        .filter(function(h) { return h.nextDate && !isNaN(new Date(h.nextDate)); })
         .map(function(h) {
-          const target = new Date(h.nextDate);
-          target.setHours(0, 0, 0, 0);
+          const target = parseLocalDate(h.nextDate);
+          if (!target) return null;
           const diffDays = Math.round((target - today) / (1000 * 60 * 60 * 24));
           return { item: h, diffDays: diffDays, isOverdue: diffDays < 0 };
         })
-        .filter(function(entry) { return entry.isOverdue || entry.diffDays <= 30; })
+        .filter(function(entry) { return entry && (entry.isOverdue || entry.diffDays <= 30); })
         .sort(function(a, b) { return a.diffDays - b.diffDays; });
 
-      document.getElementById('upcomingCount').textContent = upcoming.length + ' รายการ';
+      const hasOverdue = upcoming.some(function(entry) { return entry.isOverdue; });
+      const upcomingBox = document.getElementById('upcomingBox');
+      const upcomingCountEl = document.getElementById('upcomingCount');
+
+      if (hasOverdue) {
+        upcomingBox.className = 'bg-white rounded-2xl p-5 card-shadow border-l-4 border-red-500';
+        upcomingCountEl.className = 'bg-red-100 text-red-700 text-xs px-2.5 py-0.5 rounded-full font-medium';
+      } else {
+        upcomingBox.className = 'bg-white rounded-2xl p-5 card-shadow border-l-4 border-amber-400';
+        upcomingCountEl.className = 'bg-amber-100 text-amber-800 text-xs px-2.5 py-0.5 rounded-full font-medium';
+      }
+
+      upcomingCountEl.textContent = upcoming.length + ' รายการ';
       document.getElementById('upcomingList').innerHTML = upcoming.length
         ? upcoming.map(function(entry) {
             const u = entry.item;
             const diffDays = entry.diffDays;
             const cardClass = entry.isOverdue
-              ? 'border-red-200 bg-red-50/70'
+              ? 'border-red-300 bg-red-50'
               : 'border-orange-100 bg-orange-50/40';
+            const titleClass = entry.isOverdue ? 'font-semibold text-red-800' : 'font-semibold text-stone-800';
+            const dateClass = entry.isOverdue ? 'text-xs text-red-600 font-medium' : 'text-xs text-stone-500';
             const badgeClass = entry.isOverdue
-              ? 'bg-red-100 text-red-700'
+              ? 'bg-red-600 text-white'
               : 'bg-emerald-100 text-emerald-700';
             const badgeText = diffDays < 0
               ? ('เลยกำหนด ' + Math.abs(diffDays) + ' วัน')
               : (diffDays === 0 ? 'ครบกำหนดวันนี้' : ('อีก ' + diffDays + ' วัน'));
-            return '<div class="border ' + cardClass + ' rounded-xl p-3 flex justify-between items-center">' +
-              '<div><div class="font-semibold text-stone-800">' + u.title + '</div><div class="text-xs text-stone-500">กำหนด: ' + fmtDate(u.nextDate) + '</div></div>' +
+            return '<div class="border ' + cardClass + ' rounded-xl p-3 flex justify-between items-center gap-2">' +
+              '<div><div class="' + titleClass + '">' + u.title + '</div><div class="' + dateClass + '">กำหนด: ' + fmtDate(u.nextDate) + '</div></div>' +
               '<span class="' + badgeClass + ' text-xs px-2.5 py-1 rounded-lg font-medium shrink-0">' + badgeText + '</span>' +
             '</div>';
           }).join('')
         : '<div class="text-xs text-stone-400">ไม่มีรายการนัดหมายที่กำลังจะมาถึง</div>';
 
       document.getElementById('overviewHealthList').innerHTML = healths.slice(-3).reverse().map(function(h) {
+        const target = parseLocalDate(h.nextDate);
+        const diffDays = target ? Math.round((target - today) / (1000 * 60 * 60 * 24)) : null;
+        const overdueTag = (diffDays !== null && diffDays < 0)
+          ? ' <span class="text-red-600 font-semibold">(เลยกำหนด ' + Math.abs(diffDays) + ' วัน)</span>'
+          : '';
         return '<div class="flex justify-between items-center border-b border-stone-100 pb-1.5">' +
-          '<div><div class="font-medium text-stone-800">' + h.title + '</div><div class="text-[11px] text-stone-400">' + fmtDate(h.date) + '</div></div>' +
+          '<div><div class="font-medium text-stone-800">' + h.title + overdueTag + '</div><div class="text-[11px] text-stone-400">' + fmtDate(h.date) + '</div></div>' +
           '<span class="text-[11px] bg-orange-100 text-orange-700 px-2 py-0.5 rounded-md shrink-0">' + h.type + '</span>' +
         '</div>';
       }).join('') || '<div class="text-stone-400">ยังไม่มีข้อมูลสุขภาพ</div>';
@@ -784,13 +820,28 @@
       document.getElementById('overviewExpenseVal').textContent = totalExp.toLocaleString() + ' บาท';
 
       document.getElementById('fullHealthList').innerHTML = healths.slice().reverse().map(function(h) {
-        return '<div class="border rounded-xl p-3.5 flex justify-between items-center">' +
+        const target = parseLocalDate(h.nextDate);
+        const diffDays = target ? Math.round((target - today) / (1000 * 60 * 60 * 24)) : null;
+        const isOverdue = diffDays !== null && diffDays < 0;
+        const rowClass = isOverdue ? 'border-red-300 bg-red-50/70' : 'border-stone-200';
+        let statusBadge = '';
+        if (diffDays !== null) {
+          if (diffDays < 0) {
+            statusBadge = '<span class="ml-2 text-xs bg-red-600 text-white px-2 py-0.5 rounded-md font-medium">เลยกำหนด ' + Math.abs(diffDays) + ' วัน</span>';
+          } else if (diffDays === 0) {
+            statusBadge = '<span class="ml-2 text-xs bg-amber-500 text-white px-2 py-0.5 rounded-md font-medium">ครบกำหนดวันนี้</span>';
+          } else {
+            statusBadge = '<span class="ml-2 text-xs bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-md">อีก ' + diffDays + ' วัน</span>';
+          }
+        }
+        return '<div class="border ' + rowClass + ' rounded-xl p-3.5 flex justify-between items-center">' +
           '<div>' +
             '<span class="text-xs bg-orange-100 text-orange-700 px-2 py-0.5 rounded-md mr-2">' + h.type + '</span>' +
             '<span class="font-semibold text-sm">' + h.title + '</span>' +
-            '<div class="text-xs text-stone-500 mt-1">วันที่: ' + fmtDate(h.date) + (h.nextDate ? ' • นัดถัดไป: ' + fmtDate(h.nextDate) : '') + (h.note ? ' • ' + h.note : '') + '</div>' +
+            statusBadge +
+            '<div class="text-xs text-stone-500 mt-1">วันที่: ' + fmtDate(h.date) + (h.nextDate ? ' • นัดถัดไป: <span class="' + (isOverdue ? 'text-red-600 font-semibold' : '') + '">' + fmtDate(h.nextDate) + '</span>' : '') + (h.note ? ' • ' + h.note : '') + '</div>' +
           '</div>' +
-          '<button onclick="deleteItem(\'Health\',\'' + h.id + '\')" class="text-xs text-red-400 hover:text-red-600">ลบ</button>' +
+          '<button onclick="deleteItem(\'Health\',\'' + h.id + '\')" class="text-xs text-red-400 hover:text-red-600 shrink-0 ml-2">ลบ</button>' +
         '</div>';
       }).join('') || '<p class="text-sm text-stone-400">ยังไม่มีประวัติสุขภาพ</p>';
 
