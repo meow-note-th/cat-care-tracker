@@ -435,6 +435,24 @@
     let currentCatId = null;
     let weightChartInstance = null;
 
+    function getBackupKey() {
+      return 'meowNoteDataBackup_' + String(currentUser && currentUser.userId ? currentUser.userId : '');
+    }
+
+    function saveLocalBackup() {
+      if (!currentUser || !currentUser.userId) return;
+      try {
+        localStorage.setItem(getBackupKey(), JSON.stringify(db));
+      } catch (_) {}
+    }
+
+    function hasAnySubData(dataObj) {
+      if (!dataObj) return false;
+      return ['Health', 'Weights', 'Expenses', 'Notes'].some(function(k) {
+        return Array.isArray(dataObj[k]) && dataObj[k].length > 0;
+      });
+    }
+
     function showLoader(show, text) {
       const msg = text || 'กำลังซิงก์ข้อมูล...';
       const el = document.getElementById('loader');
@@ -473,14 +491,44 @@
         handleLogout();
         return;
       }
+
+      const backupKey = getBackupKey();
+      let cachedData = null;
+      try {
+        const rawBackup = localStorage.getItem(backupKey);
+        if (rawBackup) cachedData = JSON.parse(rawBackup);
+      } catch (_) {}
+
+      if (cachedData && Array.isArray(cachedData.Cats) && cachedData.Cats.length > 0) {
+        db = cachedData;
+        if (!currentCatId || !db.Cats.find(function(c) { return String(c.id) === String(currentCatId); })) {
+          currentCatId = db.Cats[0].id;
+        }
+        renderCatSelector();
+      }
+
       showLoader(true, 'กำลังดึงข้อมูลจากฐานข้อมูล...');
       google.script.run
         .withSuccessHandler(function(serverData) {
           showLoader(false);
-          if (serverData && serverData._error) {
-            alert('ฝั่งเซิร์ฟเวอร์แจ้งเตือน: ' + serverData._error);
+          const incoming = serverData || { Cats: [], Health: [], Weights: [], Expenses: [], Notes: [] };
+          const hasCats = Array.isArray(incoming.Cats) && incoming.Cats.length > 0;
+
+          if (hasCats) {
+            if (!hasAnySubData(incoming) && cachedData && hasAnySubData(cachedData)) {
+              incoming.Health = cachedData.Health || [];
+              incoming.Weights = cachedData.Weights || [];
+              incoming.Expenses = cachedData.Expenses || [];
+              incoming.Notes = cachedData.Notes || [];
+            }
+            db = incoming;
+            saveLocalBackup();
+          } else if (cachedData && Array.isArray(cachedData.Cats) && cachedData.Cats.length > 0) {
+            db = cachedData;
+          } else {
+            db = incoming;
           }
-          db = serverData || { Cats: [], Health: [], Weights: [], Expenses: [], Notes: [] };
+
           if (!currentCatId || !db.Cats.find(function(c) { return String(c.id) === String(currentCatId); })) {
             currentCatId = db.Cats.length ? db.Cats[0].id : null;
           }
@@ -488,8 +536,13 @@
         })
         .withFailureHandler(function(err) {
           showLoader(false);
-          alert('ดึงข้อมูลไม่สำเร็จ: ' + (err && err.message ? err.message : err));
-          renderCatSelector();
+          if (cachedData && Array.isArray(cachedData.Cats) && cachedData.Cats.length > 0) {
+            db = cachedData;
+            renderCatSelector();
+          } else {
+            alert('ดึงข้อมูลไม่สำเร็จ: ' + (err && err.message ? err.message : err));
+            renderCatSelector();
+          }
         })
         .getUserData(currentUser.userId);
     }
@@ -597,6 +650,7 @@
                 cat.photo = base64Photo;
                 cat.photoUrl = base64Photo;
               }
+              saveLocalBackup();
               renderDashboard();
             })
             .withFailureHandler(function(err) {
@@ -840,6 +894,7 @@
             return;
           }
           db[sheetName].push(recordObj);
+          saveLocalBackup();
           if (sheetName === 'Cats') {
             currentCatId = recordObj.id;
             renderCatSelector();
@@ -867,6 +922,7 @@
             return;
           }
           db[sheet] = db[sheet].filter(function(item) { return String(item.id) !== String(id); });
+          saveLocalBackup();
           renderDashboard();
         })
         .withFailureHandler(function(err) {
@@ -891,6 +947,7 @@
           db.Weights = db.Weights.filter(function(w) { return String(w.catId) !== String(catId); });
           db.Expenses = db.Expenses.filter(function(e) { return String(e.catId) !== String(catId); });
           db.Notes = db.Notes.filter(function(n) { return String(n.catId) !== String(catId); });
+          saveLocalBackup();
           renderCatSelector();
         })
         .withFailureHandler(function(err) {
